@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chroma Key Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="logo">
+      <span class="logo-bracket">[</span>
+      CHROMA<span class="logo-accent">KEY</span>
+      <span class="logo-bracket">]</span>
+    </div>
+    <div class="header-sub">green screen remover for game assets</div>
+  </header>
+
+  <main class="app-layout">
+    <!-- LEFT: file list -->
+    <aside class="panel panel-files">
+      <div class="panel-title">FILES</div>
+      <div id="drop-zone" class="drop-zone">
+        <div class="drop-icon">&#x2B06;</div>
+        <div class="drop-label">Drop images here<br /><span>or click to upload</span></div>
+        <div class="drop-hint">PNG · JPG · WEBP</div>
+      </div>
+
+      <div id="progress-wrap" class="progress-wrap hidden">
+        <div class="progress-track">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+        <div id="progress-text" class="progress-text"></div>
+      </div>
+
+      <div id="file-list" class="file-list">
+        <div class="empty-list">No files uploaded</div>
+      </div>
+    </aside>
+
+    <!-- CENTER: preview -->
+    <section class="panel panel-preview">
+      <div class="preview-header">
+        <span class="preview-label">BEFORE</span>
+        <span class="preview-divider">|</span>
+        <span class="preview-label">AFTER</span>
+      </div>
+      <div class="preview-canvases">
+        <div class="canvas-wrap">
+          <div class="canvas-label">ORIGINAL</div>
+          <canvas id="canvas-before"></canvas>
+        </div>
+        <div class="canvas-wrap checkerboard">
+          <div class="canvas-label">RESULT</div>
+          <canvas id="canvas-after"></canvas>
+          <canvas id="canvas-overlay" class="canvas-overlay"></canvas>
+        </div>
+      </div>
+      <!-- Frame strip: shown when sprite split is active -->
+      <div id="frame-strip-wrap" class="frame-strip-wrap hidden">
+        <div class="frame-strip-title">
+          <span>SPLIT FRAMES</span>
+          <span id="frame-strip-count" class="frame-strip-count"></span>
+        </div>
+        <div id="frame-strip" class="frame-strip"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: params + actions -->
+    <aside class="panel panel-params">
+      <div class="panel-title">PARAMETERS</div>
+
+      <div class="param-group">
+        <label class="param-label" for="param-color">TARGET COLOR</label>
+        <div class="color-row">
+          <input type="color" id="param-color" value="#00ff00" />
+          <span class="color-hex" id="color-hex">#00ff00</span>
+        </div>
+      </div>
+
+      <div class="param-group">
+        <label class="param-label" for="param-hue">
+          HUE TOLERANCE
+          <span class="param-val" id="val-hue">40</span>
+        </label>
+        <input type="range" id="param-hue" min="0" max="180" value="40" />
+        <div class="range-limits"><span>0</span><span>180</span></div>
+      </div>
+
+      <div class="param-group">
+        <label class="param-label" for="param-sat">
+          SATURATION THRESHOLD
+          <span class="param-val" id="val-sat">30</span>
+        </label>
+        <input type="range" id="param-sat" min="0" max="100" value="30" />
+        <div class="range-limits"><span>0</span><span>100</span></div>
+      </div>
+
+      <div class="param-group">
+        <label class="param-label" for="param-feather">
+          FEATHER RADIUS
+          <span class="param-val" id="val-feather">1</span>
+        </label>
+        <input type="range" id="param-feather" min="0" max="10" value="1" />
+        <div class="range-limits"><span>0</span><span>10</span></div>
+      </div>
+
+      <div class="param-group param-toggle">
+        <label class="param-label" for="param-erode">ERODE EDGE</label>
+        <label class="toggle">
+          <input type="checkbox" id="param-erode" checked />
+          <span class="toggle-track">
+            <span class="toggle-thumb"></span>
+          </span>
+        </label>
+      </div>
+
+      <!-- SPRITE SPLIT section -->
+      <div class="panel-title" style="margin-top: 2rem;">SPRITE SPLIT</div>
+
+      <div class="param-group param-toggle">
+        <label class="param-label" for="param-split">ENABLE SPLIT</label>
+        <label class="toggle">
+          <input type="checkbox" id="param-split" checked />
+          <span class="toggle-track">
+            <span class="toggle-thumb"></span>
+          </span>
+        </label>
+      </div>
+
+      <div id="split-controls" class="split-controls">
+        <div class="param-group">
+          <label class="param-label" for="param-cols">
+            COLUMNS (X)
+            <span class="param-val" id="val-cols">4</span>
+          </label>
+          <input type="range" id="param-cols" min="1" max="16" value="4" />
+          <div class="range-limits"><span>1</span><span>16</span></div>
+        </div>
+
+        <div class="param-group">
+          <label class="param-label" for="param-rows">
+            ROWS (Y)
+            <span class="param-val" id="val-rows">4</span>
+          </label>
+          <input type="range" id="param-rows" min="1" max="16" value="4" />
+          <div class="range-limits"><span>1</span><span>16</span></div>
+        </div>
+
+        <div class="split-info" id="split-info">— × — px / frame</div>
+      </div>
+
+      <div class="panel-title" style="margin-top: 2rem;">EXPORT</div>
+
+      <button id="btn-download" class="btn btn-primary">
+        &#x2193; DOWNLOAD PNG
+      </button>
+      <button id="btn-download-all" class="btn btn-secondary">
+        &#x2913; DOWNLOAD ALL (ZIP)
+      </button>
+    </aside>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+  <script>
+    // Sync color picker hex display
+    const picker = document.getElementById('param-color');
+    const hexDisplay = document.getElementById('color-hex');
+    picker.addEventListener('input', () => { hexDisplay.textContent = picker.value; });
+  </script>
+</body>
+</html>
